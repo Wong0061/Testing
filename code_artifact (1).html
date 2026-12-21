@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小二乘法大亂鬥：怪獸食雪糕大賽</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #fef08a 0%, #fbcfe8 50%, #bae6fd 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 遊戲大按鈕 */
+        .option-btn {
+            transition: all 0.1s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.2), 0 12px 20px rgba(0, 0, 0, 0.15);
+        }
+        .option-btn:active {
+            transform: translateY(6px) scale(0.96);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        /* 怪獸彈跳動畫 */
+        @keyframes bounceIdle {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-10px) scale(1.03); }
+        }
+        .monster-idle {
+            animation: bounceIdle 1.6s ease-in-out infinite;
+        }
+
+        /* 答啱開心跳 */
+        @keyframes happyJump {
+            0% { transform: scale(1) rotate(0deg); }
+            30% { transform: scale(1.35) rotate(-10deg) translateY(-25px); }
+            60% { transform: scale(1.25) rotate(10deg) translateY(-15px); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .monster-happy {
+            animation: happyJump 0.55s ease-out;
+        }
+
+        /* 答錯暈陀陀搖晃 */
+        @keyframes dizzyShake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            20% { transform: translateX(-12px) rotate(-12deg); }
+            40% { transform: translateX(12px) rotate(12deg); }
+            60% { transform: translateX(-8px) rotate(-8deg); }
+            80% { transform: translateX(8px) rotate(8deg); }
+        }
+        .monster-dizzy {
+            animation: dizzyShake 0.45s ease-in-out;
+        }
+
+        /* 浮動文字 (+1 🍦) */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-70px) scale(1.5); }
+        }
+        .float-text {
+            animation: floatUp 0.7s ease-out forwards;
+            pointer-events: none;
+        }
+
+        /* 雪糕堆疊 */
+        .ice-cream-stack {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between p-2 sm:p-4">
+
+    <!-- 頂部老師控制列 -->
+    <header class="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 bg-white/85 backdrop-blur-md px-4 py-2 rounded-2xl shadow-lg border-4 border-white z-20">
+        <div class="flex items-center gap-2">
+            <span class="text-3xl">🍦</span>
+            <h1 class="text-lg sm:text-2xl font-black text-purple-700 tracking-wide">
+                乘法大亂鬥：怪獸食雪糕
+            </h1>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <!-- 難度選擇 -->
+            <select id="difficultySelect" class="bg-purple-100 text-purple-800 font-bold text-sm sm:text-base px-3 py-1.5 rounded-xl border-2 border-purple-300 outline-none cursor-pointer">
+                <option value="easy">易：2, 5, 10 倍數</option>
+                <option value="medium" selected>中：2 至 5 乘數表</option>
+                <option value="hard">難：2 至 9 乘數表</option>
+            </select>
+
+            <!-- 目標雪糕數 -->
+            <select id="goalSelect" class="bg-pink-100 text-pink-800 font-bold text-sm sm:text-base px-3 py-1.5 rounded-xl border-2 border-pink-300 outline-none cursor-pointer">
+                <option value="5">搶先食 5 支贏</option>
+                <option value="8" selected>搶先食 8 支贏</option>
+                <option value="12">搶先食 12 支贏</option>
+            </select>
+
+            <!-- 音效開關 -->
+            <button id="soundToggle" class="bg-yellow-200 hover:bg-yellow-300 text-yellow-900 font-black px-3 py-1.5 rounded-xl border-2 border-yellow-400 text-sm sm:text-base transition">
+                🔊 音效
+            </button>
+
+            <!-- 開始 / 重玩按鈕 -->
+            <button id="startBtn" class="bg-gradient-to-r from-green-500 to-emerald-600 text-white font-black px-4 py-1.5 rounded-xl border-2 border-green-300 shadow-md hover:brightness-110 active:scale-95 text-sm sm:text-base transition">
+                🚀 開始比賽！
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要雙人對戰區 -->
+    <main class="flex-1 w-full max-w-7xl mx-auto grid grid-cols-2 gap-3 sm:gap-6 py-2 sm:py-3 min-h-0 relative">
+
+        <!-- 中間 VS 標誌 -->
+        <div class="hidden sm:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none">
+            <div class="w-16 h-16 rounded-full bg-yellow-400 border-4 border-white shadow-xl flex items-center justify-center font-black text-2xl text-red-600 rotate-[-6deg]">
+                VS
+            </div>
+        </div>
+
+        <!-- 玩家 1 (左邊：藍莓怪) -->
+        <section id="p1Panel" class="relative flex flex-col bg-gradient-to-b from-sky-200/90 to-blue-300/90 rounded-3xl border-4 border-white shadow-2xl p-3 sm:p-5 overflow-hidden">
+            <!-- 頂部名稱與分數 -->
+            <div class="flex items-center justify-between mb-2">
+                <div class="bg-blue-600 text-white font-black px-3 sm:px-4 py-1 rounded-full text-sm sm:text-lg shadow">
+                    🔵 1號藍莓怪
+                </div>
+                <div class="bg-white/90 px-3 py-1 rounded-full font-black text-blue-700 text-base sm:text-xl flex items-center gap-1 shadow">
+                    🍦 <span id="p1Score">0</span> / <span class="goal-label">8</span>
+                </div>
+            </div>
+
+            <!-- 怪獸舞台與雪糕堆 -->
+            <div class="flex-1 flex flex-col items-center justify-center relative min-h-[110px]">
+                <div id="p1Speech" class="bg-white text-blue-900 font-black text-xs sm:text-base px-3 py-1 rounded-2xl shadow-md mb-1 border-2 border-blue-200">
+                    好肚餓呀！快啲答啱啦！
+                </div>
+                <div class="flex items-center justify-center gap-3">
+                    <div id="p1Monster" class="text-7xl sm:text-8xl lg:text-9xl monster-idle select-none">👾</div>
+                    <!-- 雪糕收集進度條 -->
+                    <div id="p1Stack" class="flex flex-wrap-reverse max-w-[64px] gap-0.5 text-2xl sm:text-3xl leading-none"></div>
+                </div>
+            </div>
+
+            <!-- 題目區 -->
+            <div class="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center shadow-inner border-4 border-blue-300 mb-3">
+                <div id="p1Question" class="text-3xl sm:text-5xl lg:text-6xl font-black text-blue-900 tracking-wider">
+                    準備好未？
+                </div>
+            </div>
+
+            <!-- 四個超大答案按鈕 -->
+            <div id="p1Options" class="grid grid-cols-2 gap-2.5 sm:gap-4">
+                <!-- 由 JS 生成 -->
+            </div>
+        </section>
+
+        <!-- 玩家 2 (右邊：士多啤梨怪) -->
+        <section id="p2Panel" class="relative flex flex-col bg-gradient-to-b from-pink-200/90 to-rose-300/90 rounded-3xl border-4 border-white shadow-2xl p-3 sm:p-5 overflow-hidden">
+            <!-- 頂部名稱與分數 -->
+            <div class="flex items-center justify-between mb-2">
+                <div class="bg-rose-600 text-white font-black px-3 sm:px-4 py-1 rounded-full text-sm sm:text-lg shadow">
+                    🔴 2號士多啤梨怪
+                </div>
+                <div class="bg-white/90 px-3 py-1 rounded-full font-black text-rose-700 text-base sm:text-xl flex items-center gap-1 shadow">
+                    🍦 <span id="p2Score">0</span> / <span class="goal-label">8</span>
+                </div>
+            </div>
+
+            <!-- 怪獸舞台與雪糕堆 -->
+            <div class="flex-1 flex flex-col items-center justify-center relative min-h-[110px]">
+                <div id="p2Speech" class="bg-white text-rose-900 font-black text-xs sm:text-base px-3 py-1 rounded-2xl shadow-md mb-1 border-2 border-rose-200">
+                    我先係大胃王！來鬥快！
+                </div>
+                <div class="flex items-center justify-center gap-3">
+                    <div id="p2Stack" class="flex flex-wrap-reverse max-w-[64px] gap-0.5 text-2xl sm:text-3xl leading-none justify-end"></div>
+                    <div id="p2Monster" class="text-7xl sm:text-8xl lg:text-9xl monster-idle select-none">👹</div>
+                </div>
+            </div>
+
+            <!-- 題目區 -->
+            <div class="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-4 text-center shadow-inner border-4 border-rose-300 mb-3">
+                <div id="p2Question" class="text-3xl sm:text-5xl lg:text-6xl font-black text-rose-900 tracking-wider">
+                    準備好未？
+                </div>
+            </div>
+
+            <!-- 四個超大答案按鈕 -->
+            <div id="p2Options" class="grid grid-cols-2 gap-2.5 sm:gap-4">
+                <!-- 由 JS 生成 -->
+            </div>
+        </section>
+    </main>
+
+    <!-- 勝利慶祝彈窗 -->
+    <div id="winModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-yellow-200 to-amber-100 border-8 border-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl">
+            <div id="winEmoji" class="text-8xl mb-2 animate-bounce">🏆</div>
+            <h2 id="winTitle" class="text-3xl sm:text-4xl font-black text-purple-800 mb-2">藍莓怪贏咗！</h2>
+            <p id="winSubtitle" class="text-base sm:text-lg font-bold text-gray-700 mb-6">
+                成功食晒所有雪糕，真係小二乘法大師！
+            </p>
+            <button id="playAgainBtn" class="option-btn w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-500 text-white font-black text-2xl border-4 border-white">
+                🔄 再玩一局！
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ===========================
+        // 1. 搞笑對白庫
+        // ===========================
+        const HAPPY_LINES = [
+            '好味到震！🍦', '我係乘法天才！', '再嚟多支呀！', '正呀！Yummy!', '藍莓味？定雲呢拿味？'
+        ];
+        const WRONG_LINES = [
+            '哎呀！咬親條脷！', '頭暈陀陀呀～', '唔係呢個喎！', '雪糕跌咗落地下！', '計錯數，肚仔痛！'
+        ];
+
+        // ===========================
+        // 2. 遊戲狀態
+        // ===========================
+        let game = {
+            running: false,
+            sound: true,
+            goal: 8,
+            difficulty: 'medium',
+            p1: { score: 0, answer: 0, locked: false },
+            p2: { score: 0, answer: 0, locked: false }
+        };
+
+        // 搞笑音效生成器 (Web Audio API)
+        let audioCtx = null;
+        function playSound(type) {
+            if (!game.sound) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+
+                if (type === 'eat') {
+                    // 開心叮噹 + 食嘢聲
+                    [523.25, 783.99, 1046.5].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.05);
+                        gain.gain.setValueAtTime(0.15, now + i * 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.16);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.05);
+                        osc.stop(now + i * 0.05 + 0.16);
+                    });
+                } else if (type === 'wrong') {
+                    // 搞笑滑稽下降音 (Boing)
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'win') {
+                    [523, 659, 784, 659, 1046].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+                        gain.gain.setValueAtTime(0.2, now + i * 0.11);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.28);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.11);
+                        osc.stop(now + i * 0.11 + 0.28);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        // ===========================
+        // 3. 題目生成器
+        // ===========================
+        function generateQuestion() {
+            let a, b;
+            if (game.difficulty === 'easy') {
+                const easyPool = [2, 5, 10];
+                a = easyPool[Math.floor(Math.random() * easyPool.length)];
+                b = Math.floor(Math.random() * 9) + 1;
+            } else if (game.difficulty === 'medium') {
+                a = Math.floor(Math.random() * 4) + 2; // 2..5
+                b = Math.floor(Math.random() * 9) + 1; // 1..9
+            } else {
+                a = Math.floor(Math.random() * 8) + 2; // 2..9
+                b = Math.floor(Math.random() * 9) + 1; // 1..9
+            }
+
+            // 隨機對調前後
+            if (Math.random() > 0.5) [a, b] = [b, a];
+            const ans = a * b;
+
+            // 生成 3 個唔重複嘅干擾選項（貼近正確答案更考驗）
+            const options = new Set([ans]);
+            while (options.size < 4) {
+                const offsetPool = [-a, a, -b, b, -1, 1, -2, 2, -5, 5, -10, 10];
+                const fake = ans + offsetPool[Math.floor(Math.random() * offsetPool.length)];
+                if (fake > 0 && fake !== ans) {
+                    options.add(fake);
+                }
+            }
+
+            return {
+                text: `${a} × ${b} = ?`,
+                answer: ans,
+                options: Array.from(options).sort(() => Math.random() - 0.5)
+            };
+        }
+
+        // 浮動加分文字特效
+        function spawnFloatText(panelId, text, colorClass) {
+            const panel = document.getElementById(panelId);
+            const el = document.createElement('div');
+            el.className = `float-text absolute left-1/2 top-1/3 -translate-x-1/2 text-3xl sm:text-4xl font-black ${colorClass} z-30`;
+            el.textContent = text;
+            panel.appendChild(el);
+            setTimeout(() => el.remove(), 750);
+        }
+
+        // 為指定玩家出新題目
+        function nextQuestionFor(playerKey) {
+            const q = generateQuestion();
+            game[playerKey].answer = q.answer;
+            document.getElementById(`${playerKey}Question`).textContent = q.text;
+
+            const container = document.getElementById(`${playerKey}Options`);
+            container.innerHTML = '';
+
+            const colorTheme = playerKey === 'p1'
+                ? 'bg-white hover:bg-blue-50 text-blue-900 border-blue-400'
+                : 'bg-white hover:bg-rose-50 text-rose-900 border-rose-400';
+
+            q.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = `option-btn py-4 sm:py-5 rounded-2xl border-4 font-black text-3xl sm:text-4xl lg:text-5xl ${colorTheme} cursor-pointer`;
+                btn.textContent = opt;
+                btn.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    handleAnswer(playerKey, opt, btn);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        // 處理學生作答
+        function handleAnswer(playerKey, chosen, btn) {
+            if (!game.running || game[playerKey].locked) return;
+
+            const monster = document.getElementById(`${playerKey}Monster`);
+            const speech = document.getElementById(`${playerKey}Speech`);
+            const stack = document.getElementById(`${playerKey}Stack`);
+
+            if (chosen === game[playerKey].answer) {
+                // 答啱！
+                playSound('eat');
+                game[playerKey].score++;
+                document.getElementById(`${playerKey}Score`).textContent = game[playerKey].score;
+
+                // 加一支雪糕圖示
+                const ice = document.createElement('span');
+                ice.textContent = '🍦';
+                ice.className = 'ice-cream-stack';
+                stack.appendChild(ice);
+
+                // 怪獸開心動畫 + 對白
+                monster.classList.remove('monster-idle', 'monster-dizzy');
+                void monster.offsetWidth;
+                monster.classList.add('monster-happy');
+                speech.textContent = HAPPY_LINES[Math.floor(Math.random() * HAPPY_LINES.length)];
+                spawnFloatText(`${playerKey}Panel`, '+1 🍦', 'text-green-600');
+
+                setTimeout(() => {
+                    monster.classList.remove('monster-happy');
+                    monster.classList.add('monster-idle');
+                }, 550);
+
+                // 檢查是否贏咗
+                if (game[playerKey].score >= game.goal) {
+                    endGame(playerKey);
+                } else {
+                    nextQuestionFor(playerKey);
+                }
+            } else {
+                // 答錯！搞笑暈陀陀
+                playSound('wrong');
+                game[playerKey].locked = true;
+                btn.classList.add('bg-gray-200', 'text-gray-400', 'opacity-60');
+
+                monster.classList.remove('monster-idle', 'monster-happy');
+                void monster.offsetWidth;
+                monster.classList.add('monster-dizzy');
+                speech.textContent = WRONG_LINES[Math.floor(Math.random() * WRONG_LINES.length)];
+                spawnFloatText(`${playerKey}Panel`, '😵 錯咗!', 'text-red-600');
+
+                setTimeout(() => {
+                    monster.classList.remove('monster-dizzy');
+                    monster.classList.add('monster-idle');
+                    game[playerKey].locked = false;
+                }, 550);
+            }
+        }
+
+        // 開始遊戲
+        function startGame() {
+            game.difficulty = document.getElementById('difficultySelect').value;
+            game.goal = parseInt(document.getElementById('goalSelect').value, 10);
+            document.querySelectorAll('.goal-label').forEach(el => el.textContent = game.goal);
+
+            game.running = true;
+            ['p1', 'p2'].forEach(pk => {
+                game[pk].score = 0;
+                game[pk].locked = false;
+                document.getElementById(`${pk}Score`).textContent = '0';
+                document.getElementById(`${pk}Stack`).innerHTML = '';
+                document.getElementById(`${pk}Speech`).textContent = pk === 'p1' ? '鬥快答啱搶雪糕！' : '我一定要贏你！';
+                nextQuestionFor(pk);
+            });
+            document.getElementById('winModal').classList.add('hidden');
+        }
+
+        // 結束遊戲顯示勝利者
+        function endGame(winnerKey) {
+            game.running = false;
+            playSound('win');
+            const isP1 = winnerKey === 'p1';
+            document.getElementById('winEmoji').textContent = isP1 ? '👾🏆' : '👹🏆';
+            document.getElementById('winTitle').textContent = isP1 ? '1號藍莓怪大勝！' : '2號士多啤梨怪大勝！';
+            document.getElementById('winSubtitle').textContent = `好勁呀！搶先食晒 ${game.goal} 支雪糕！另一個同學都好叻，下次再戰！`;
+            document.getElementById('winModal').classList.remove('hidden');
+        }
+
+        // 按鈕事件
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('playAgainBtn').addEventListener('click', startGame);
+        document.getElementById('soundToggle').addEventListener('click', (e) => {
+            game.sound = !game.sound;
+            e.target.textContent = game.sound ? '🔊 音效' : '🔇 靜音';
+        });
+
+        // 初始準備畫面
+        window.onload = function () {
+            document.querySelectorAll('.goal-label').forEach(el => el.textContent = game.goal);
+        };
+    </script>
+</body>
+</html>
