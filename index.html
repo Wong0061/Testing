@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小二乘法大亂鬥：怪獸食雪糕大賽</title>
+  <style>
+    :root {
+      --p1-color: #ff5c8a;
+      --p1-dark: #c9184a;
+      --p1-bg: #fff0f3;
+      --p2-color: #3a86ff;
+      --p2-dark: #1d4ed8;
+      --p2-bg: #eff6ff;
+      --gold: #ffb703;
+      --text: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: #f8fafc;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部控制列 */
+    .topbar {
+      height: 68px;
+      background: #1e293b;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    select, .btn {
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    select {
+      background: #334155;
+      color: white;
+      outline: none;
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn-start {
+      background: #22c55e;
+      color: white;
+      padding: 8px 20px;
+    }
+
+    .btn-start:hover {
+      background: #16a34a;
+    }
+
+    .btn-sound {
+      background: #475569;
+      color: white;
+    }
+
+    /* 遊戲主畫面：左右分屏 */
+    .arena {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 6px;
+      background: #1e293b;
+      transform: translateX(-50%);
+      z-index: 10;
+    }
+
+    .timer-badge {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #fde047;
+      font-size: 1.8rem;
+      font-weight: 900;
+      padding: 8px 24px;
+      border-radius: 999px;
+      border: 4px solid #fde047;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      z-index: 15;
+    }
+
+    .player-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 28px 30px;
+      position: relative;
+      transition: background 0.3s;
+    }
+
+    .p1 { background: var(--p1-bg); }
+    .p2 { background: var(--p2-bg); }
+
+    .p-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .p-name {
+      font-size: 1.5rem;
+      font-weight: 900;
+      padding: 6px 16px;
+      border-radius: 12px;
+      color: white;
+    }
+    .p1 .p-name { background: var(--p1-color); }
+    .p2 .p-name { background: var(--p2-color); }
+
+    .score-box {
+      font-size: 1.8rem;
+      font-weight: 900;
+      background: white;
+      padding: 6px 18px;
+      border-radius: 14px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .combo-badge {
+      position: absolute;
+      top: 76px;
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: #ea580c;
+      background: #ffedd5;
+      border: 2px solid #fb923c;
+      padding: 4px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .combo-badge.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* 怪獸角色區 */
+    .monster-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 150px;
+      position: relative;
+    }
+
+    .monster {
+      font-size: 6.5rem;
+      line-height: 1;
+      transition: transform 0.2s;
+      filter: drop-shadow(0 8px 10px rgba(0,0,0,0.12));
+    }
+
+    .icecream-float {
+      position: absolute;
+      font-size: 3rem;
+      top: -10px;
+      right: -35px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .monster-status {
+      margin-top: 8px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #475569;
+      min-height: 1.5rem;
+    }
+
+    /* 動畫效果 */
+    @keyframes eatPop {
+      0% { transform: scale(1) rotate(0deg); }
+      35% { transform: scale(1.28) rotate(-8deg); }
+      70% { transform: scale(1.15) rotate(8deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes dizzyShake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      20% { transform: translateX(-14px) rotate(-12deg); }
+      40% { transform: translateX(14px) rotate(12deg); }
+      60% { transform: translateX(-10px) rotate(-8deg); }
+      80% { transform: translateX(10px) rotate(8deg); }
+    }
+
+    @keyframes flyToMouth {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-45px, 35px) scale(0.3); }
+    }
+
+    .anim-eat { animation: eatPop 0.45s ease; }
+    .anim-dizzy { animation: dizzyShake 0.45s ease; }
+    .anim-ice { animation: flyToMouth 0.55s ease forwards; }
+
+    /* 題目顯示 */
+    .question-box {
+      width: 100%;
+      max-width: 420px;
+      background: white;
+      border-radius: 22px;
+      padding: 20px;
+      text-align: center;
+      font-size: 3.6rem;
+      font-weight: 900;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+      border: 4px solid transparent;
+    }
+
+    .p1 .question-box { border-color: var(--p1-color); color: var(--p1-dark); }
+    .p2 .question-box { border-color: var(--p2-color); color: var(--p2-dark); }
+
+    /* 大按鈕選項 */
+    .options-grid {
+      width: 100%;
+      max-width: 460px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .opt-btn {
+      font-size: 2.5rem;
+      font-weight: 900;
+      padding: 22px 10px;
+      border-radius: 20px;
+      border: none;
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.2);
+      transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
+    }
+
+    .p1 .opt-btn { background: var(--p1-color); }
+    .p2 .opt-btn { background: var(--p2-color); }
+
+    .opt-btn:active {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    .opt-btn.wrong {
+      background: #94a3b8 !important;
+      filter: grayscale(0.4);
+    }
+
+    .opt-btn.correct {
+      background: #22c55e !important;
+    }
+
+    /* 覆蓋層（開始／結算畫面） */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      top: 68px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal {
+      background: white;
+      padding: 36px 44px;
+      border-radius: 28px;
+      text-align: center;
+      max-width: 560px;
+      width: 90%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .modal h1 {
+      margin: 0 0 12px;
+      font-size: 2.2rem;
+      color: #0f172a;
+    }
+
+    .modal p {
+      font-size: 1.2rem;
+      color: #475569;
+      margin: 0 0 24px;
+      line-height: 1.6;
+    }
+
+    .winner-banner {
+      font-size: 2.4rem;
+      font-weight: 900;
+      color: #d97706;
+      margin-bottom: 16px;
+    }
+
+    .final-scores {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 24px;
+      font-size: 1.4rem;
+      font-weight: 800;
+    }
+
+    .modal .btn-big {
+      font-size: 1.5rem;
+      padding: 14px 36px;
+      border-radius: 16px;
+      background: #22c55e;
+      color: white;
+      border: none;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #15803d;
+    }
+
+    .modal .btn-big:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #15803d;
+    }
+
+    /* 彩紙特效 */
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      top: -10px;
+      z-index: 40;
+      pointer-events: none;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to {
+        transform: translateY(105vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .title { font-size: 1rem; }
+      .question-box { font-size: 2.4rem; padding: 14px; }
+      .opt-btn { font-size: 1.8rem; padding: 14px 6px; }
+      .monster { font-size: 4.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="title">🍦 小二乘法大亂鬥：怪獸食雪糕大賽</div>
+    <div class="controls">
+      <select id="difficulty" title="選擇乘法範圍">
+        <option value="2510">2, 5, 10 倍數</option>
+        <option value="2to5">2 至 5 乘數表</option>
+        <option value="2to9" selected>全部 2 至 9 乘數表</option>
+      </select>
+      <select id="duration" title="選擇比賽時間">
+        <option value="45">45 秒</option>
+        <option value="60" selected>60 秒</option>
+        <option value="90">90 秒</option>
+      </select>
+      <button class="btn btn-sound" id="soundToggle">🔊 音效開</button>
+      <button class="btn btn-start" id="startBtn">🚀 開始比賽！</button>
+    </div>
+  </header>
+
+  <main class="arena">
+    <div class="divider"></div>
+    <div class="timer-badge" id="timer">60</div>
+
+    <!-- 玩家 1 (左) -->
+    <section class="player-panel p1" id="panel-p1">
+      <div class="p-header">
+        <div class="p-name">粉紅怪獸 (左)</div>
+        <div class="score-box">🍦 <span id="score-p1">0</span></div>
+      </div>
+      <div class="combo-badge" id="combo-p1">🔥 大食模式 x3！</div>
+
+      <div class="monster-stage">
+        <div class="monster" id="monster-p1">👾</div>
+        <div class="icecream-float" id="ice-p1">🍦</div>
+        <div class="monster-status" id="status-p1">準備好搶雪糕！</div>
+      </div>
+
+      <div class="question-box" id="question-p1">? × ? = ?</div>
+      <div class="options-grid" id="options-p1">
+        <button class="opt-btn">-</button>
+        <button class="opt-btn">-</button>
+        <button class="opt-btn">-</button>
+        <button class="opt-btn">-</button>
+      </div>
+    </section>
+
+    <!-- 玩家 2 (右) -->
+    <section class="player-panel p2" id="panel-p2">
+      <div class="p-header">
+        <div class="p-name">藍藍怪獸 (右)</div>
+        <div class="score-box">🍦 <span id="score-p2">0</span></div>
+      </div>
+      <div class="combo-badge" id="combo-p2">🔥 大食模式 x3！</div>
+
+      <div class="monster-stage">
+        <div class="monster" id="monster-p2">🦖</div>
+        <div class="icecream-float" id="ice-p2">🍦</div>
+        <div class="monster-status" id="status-p2">準備好搶雪糕！</div>
+      </div>
+
+      <div class="question-box" id="question-p2">? × ? = ?</div>
+      <div class="options-grid" id="options-p2">
+        <button class="opt-btn">-</button>
+        <button class="opt-btn">-</button>
+        <button class="opt-btn">-</button>
+        <button class="opt-btn">-</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 開始與結算畫面 -->
+  <div class="overlay" id="overlay">
+    <div class="modal" id="modalContent">
+      <h1>🍦 怪獸食雪糕大賽 🦖</h1>
+      <p>兩位同學請企喺電子白板左右兩邊！<br>答啱就搶到巨型雪糕，連贏 3 題觸發「大食模式」得分加倍！</p>
+      <button class="btn-big" id="modalStartBtn">🚀 開始比賽！</button>
+    </div>
+  </div>
+
+  <script>
+    // --- 音效系統 (Web Audio API，無需外部檔案) ---
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === "eat") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.1);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } else if (type === "wrong") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.22);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } else if (type === "win") {
+        const notes = [523, 659, 784, 1046];
+        notes.forEach((freq, i) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = "triangle";
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.frequency.setValueAtTime(freq, now + i * 0.12);
+          g.gain.setValueAtTime(0.22, now + i * 0.12);
+          g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.12 + 0.25);
+          o.start(now + i * 0.12);
+          o.stop(now + i * 0.12 + 0.25);
+        });
+      }
+    }
+
+    // --- 遊戲狀態 ---
+    const state = {
+      running: false,
+      timeLeft: 60,
+      timerId: null,
+      p1: { score: 0, combo: 0, locked: false, answer: null, defaultEmoji: "👾" },
+      p2: { score: 0, combo: 0, locked: false, answer: null, defaultEmoji: "🦖" }
+    };
+
+    const funnyWrongMsgs = ["哎呀！個腦打結喇！", "噗嘰！食咗空氣！", "暈陀陀～再睇清楚！", "雪糕飛走咗啦！"];
+    const funnyRightMsgs = ["好好味啊！", "超速搶食！", "真係數學小天才！", "一口吞晒！"];
+
+    // --- 題目生成 ---
+    function getFactors() {
+      const mode = document.getElementById("difficulty").value;
+      if (mode === "2510") return [2, 5, 10];
+      if (mode === "2to5") return [2, 3, 4, 5];
+      return [2, 3, 4, 5, 6, 7, 8, 9];
+    }
+
+    function generateQuestion(playerKey) {
+      const factors = getFactors();
+      const a = factors[Math.floor(Math.random() * factors.length)];
+      const b = Math.floor(Math.random() * 9) + 1;
+      const ans = a * b;
+
+      const options = new Set([ans]);
+      while (options.size < 4) {
+        const offset = (Math.floor(Math.random() * 5) - 2) * (Math.random() < 0.5 ? a : 1);
+        const candidate = ans + (offset === 0 ? Math.floor(Math.random() * 4) + 1 : offset);
+        if (candidate > 0) options.add(candidate);
+      }
+
+      const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
+      state[playerKey].answer = ans;
+      state[playerKey].locked = false;
+
+      document.getElementById(`question-${playerKey}`).textContent = `${a} × ${b} = ?`;
+      const optContainer = document.getElementById(`options-${playerKey}`);
+      optContainer.innerHTML = "";
+      shuffled.forEach(val => {
+        const btn = document.createElement("button");
+        btn.className = "opt-btn";
+        btn.textContent = val;
+        btn.onclick = () => handleAnswer(playerKey, val, btn);
+        optContainer.appendChild(btn);
+      });
+    }
+
+    // --- 處理作答 ---
+    function handleAnswer(playerKey, val, btn) {
+      if (!state.running || state[playerKey].locked) return;
+      const p = state[playerKey];
+      const monsterEl = document.getElementById(`monster-${playerKey}`);
+      const iceEl = document.getElementById(`ice-${playerKey}`);
+      const statusEl = document.getElementById(`status-${playerKey}`);
+      const comboEl = document.getElementById(`combo-${playerKey}`);
+
+      if (val === p.answer) {
+        p.locked = true;
+        p.combo += 1;
+        const points = p.combo >= 3 ? 2 : 1;
+        p.score += points;
+
+        btn.classList.add("correct");
+        playSound("eat");
+        document.getElementById(`score-${playerKey}`).textContent = p.score;
+
+        monsterEl.textContent = "😋";
+        monsterEl.classList.remove("anim-eat", "anim-dizzy");
+        void monsterEl.offsetWidth;
+        monsterEl.classList.add("anim-eat");
+
+        iceEl.classList.remove("anim-ice");
+        void iceEl.offsetWidth;
+        iceEl.classList.add("anim-ice");
+
+        if (p.combo >= 3) {
+          comboEl.textContent = `🔥 大食模式 x${p.combo}！(+2雪糕)`;
+          comboEl.classList.add("show");
+          statusEl.textContent = "連贏大爆發！得分加倍！";
+          spawnConfetti(10);
+        } else {
+          comboEl.classList.remove("show");
+          statusEl.textContent = funnyRightMsgs[Math.floor(Math.random() * funnyRightMsgs.length)];
+        }
+
+        setTimeout(() => {
+          if (state.running) {
+            monsterEl.textContent = p.defaultEmoji;
+            generateQuestion(playerKey);
+          }
+        }, 420);
+      } else {
+        p.combo = 0;
+        comboEl.classList.remove("show");
+        btn.classList.add("wrong");
+        btn.disabled = true;
+        playSound("wrong");
+
+        monsterEl.textContent = "😵";
+        monsterEl.classList.remove("anim-eat", "anim-dizzy");
+        void monsterEl.offsetWidth;
+        monsterEl.classList.add("anim-dizzy");
+        statusEl.textContent = funnyWrongMsgs[Math.floor(Math.random() * funnyWrongMsgs.length)];
+
+        setTimeout(() => {
+          if (state.running && monsterEl.textContent === "😵") {
+            monsterEl.textContent = p.defaultEmoji;
+          }
+        }, 550);
+      }
+    }
+
+    // --- 彩紙特效 ---
+    function spawnConfetti(count = 28) {
+      const colors = ["#ff5c8a", "#3a86ff", "#ffb703", "#22c55e", "#a855f7"];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("div");
+        el.className = "confetti";
+        el.style.left = Math.random() * 100 + "vw";
+        el.style.background = colors[Math.floor(Math.random() * colors.length)];
+        el.style.animationDuration = (Math.random() * 1.5 + 1.5) + "s";
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+    }
+
+    // --- 開始 / 結束遊戲 ---
+    function startGame() {
+      getAudioCtx();
+      clearInterval(state.timerId);
+      state.running = true;
+      state.timeLeft = parseInt(document.getElementById("duration").value, 10);
+      state.p1.score = 0; state.p1.combo = 0;
+      state.p2.score = 0; state.p2.combo = 0;
+
+      document.getElementById("timer").textContent = state.timeLeft;
+      ["p1", "p2"].forEach(k => {
+        document.getElementById(`score-${k}`).textContent = "0";
+        document.getElementById(`combo-${k}`).classList.remove("show");
+        document.getElementById(`monster-${k}`).textContent = state[k].defaultEmoji;
+        document.getElementById(`status-${k}`).textContent = "鬥快搶答！";
+        generateQuestion(k);
+      });
+
+      document.getElementById("overlay").classList.add("hidden");
+
+      state.timerId = setInterval(() => {
+        state.timeLeft -= 1;
+        document.getElementById("timer").textContent = state.timeLeft;
+        if (state.timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    function endGame() {
+      state.running = false;
+      clearInterval(state.timerId);
+      playSound("win");
+      spawnConfetti(40);
+
+      let winnerText = "🤝 平手！兩位都係食雪糕冠軍！";
+      if (state.p1.score > state.p2.score) {
+        winnerText = "🏆 粉紅怪獸 (左) 勝出！";
+      } else if (state.p2.score > state.p1.score) {
+        winnerText = "🏆 藍藍怪獸 (右) 勝出！";
+      }
+
+      const modal = document.getElementById("modalContent");
+      modal.innerHTML = `
+        <div class="winner-banner">${winnerText}</div>
+        <div class="final-scores">
+          <div style="color: #c9184a;">👾 左邊：${state.p1.score} 支</div>
+          <div style="color: #1d4ed8;">🦖 右邊：${state.p2.score} 支</div>
+        </div>
+        <button class="btn-big" id="restartBtn">🔄 再玩一局！</button>
+      `;
+      document.getElementById("restartBtn").onclick = startGame;
+      document.getElementById("overlay").classList.remove("hidden");
+    }
+
+    // --- 按鈕事件 ---
+    document.getElementById("startBtn").onclick = startGame;
+    document.getElementById("modalStartBtn").onclick = startGame;
+    document.getElementById("soundToggle").onclick = (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? "🔊 音效開" : "🔇 音效關";
+    };
+  </script>
+</body>
+</html>
